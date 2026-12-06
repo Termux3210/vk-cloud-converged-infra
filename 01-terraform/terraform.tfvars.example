@@ -1,0 +1,9 @@
+# Скопируйте в terraform.tfvars (не коммитится) и заполните своими значениями
+project_id     = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+cloud_username = "user@example.com"
+cloud_password = "пароль-от-личного-кабинета-VK-Cloud"
+
+admin_cidr     = "203.0.113.7/32"
+ssh_public_key = "ssh-ed25519 AAAA... comment"
+
+db_user_password = "замените-на-пароль-из-Ansible-Vault"

@@ -1,0 +1,7 @@
+---
+# Общие параметры БД для приложения (перекрываются inventory:
+# в production db_host = приватный адрес managed MySQL из Terraform outputs)
+db_name: "appdb"
+db_user: "appuser"
+db_host: "127.0.0.1"
+db_port: 3306

@@ -1,0 +1,4 @@
+---
+mysql_image: "mysql:8.0"
+mysql_container_name: "mysql8"
+mysql_bind_port: 3306

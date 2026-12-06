@@ -1,0 +1,90 @@
+---
+- name: Install HAProxy (+certbot for letsencrypt)
+  ansible.builtin.apt:
+    name: "{{ ['haproxy'] + (['certbot'] if haproxy_domain | length > 0 else []) }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Certificates directory
+  ansible.builtin.file:
+    path: /etc/haproxy/certs
+    state: directory
+    owner: root
+    group: haproxy
+    mode: "0750"
+
+- name: Self-signed certificate (no domain - demo stand)
+  when: haproxy_domain | length == 0
+  block:
+    - name: Generate key and certificate
+      ansible.builtin.command:
+        cmd: >
+          openssl req -x509 -nodes -newkey rsa:2048 -days 365
+          -keyout /etc/haproxy/certs/site.key
+          -out /etc/haproxy/certs/site.crt
+          -subj "/CN={{ inventory_hostname }}"
+        creates: /etc/haproxy/certs/site.crt
+
+    - name: PEM for HAProxy (key + chain)
+      ansible.builtin.shell:
+        cmd: "cat /etc/haproxy/certs/site.key /etc/haproxy/certs/site.crt > {{ haproxy_cert_path }}"
+        creates: "{{ haproxy_cert_path }}"
+
+    - name: PEM permissions
+      ansible.builtin.file:
+        path: "{{ haproxy_cert_path }}"
+        owner: root
+        group: haproxy
+        mode: "0600"
+      notify: restart haproxy
+
+- name: Let's Encrypt (production domain)
+  when: haproxy_domain | length > 0
+  block:
+    - name: Issue certificate (standalone with HAProxy stopped during issuance)
+      ansible.builtin.command:
+        cmd: >
+          certbot certonly --standalone --non-interactive --agree-tos
+          -m {{ haproxy_email }}
+          --pre-hook "systemctl stop haproxy"
+          --post-hook "systemctl start haproxy"
+          -d {{ haproxy_domain }}
+        creates: "/etc/letsencrypt/live/{{ haproxy_domain }}/fullchain.pem"
+
+    - name: Renewal deploy hook for HAProxy
+      ansible.builtin.copy:
+        dest: /etc/letsencrypt/renewal-hooks/deploy/haproxy.sh
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          cat "/etc/letsencrypt/live/{{ haproxy_domain }}/fullchain.pem" \
+              "/etc/letsencrypt/live/{{ haproxy_domain }}/privkey.pem" \
+              > {{ haproxy_cert_path }}
+          systemctl reload haproxy
+      notify: restart haproxy
+
+    - name: PEM from the issued certificate
+      ansible.builtin.shell:
+        cmd: >
+          cat "/etc/letsencrypt/live/{{ haproxy_domain }}/fullchain.pem"
+          "/etc/letsencrypt/live/{{ haproxy_domain }}/privkey.pem"
+          > {{ haproxy_cert_path }}
+        creates: "{{ haproxy_cert_path }}"
+      notify: restart haproxy
+
+- name: HAProxy config (balancing + health check + TLS)
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    owner: root
+    group: haproxy
+    mode: "0640"
+    validate: "haproxy -c -f %s"
+  notify: restart haproxy
+
+- name: HAProxy running and enabled
+  ansible.builtin.systemd:
+    name: haproxy
+    state: started
+    enabled: true

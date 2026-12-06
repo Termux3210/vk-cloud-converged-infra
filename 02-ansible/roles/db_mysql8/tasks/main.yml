@@ -1,0 +1,48 @@
+---
+- name: Install docker and python SDK
+  ansible.builtin.apt:
+    name: [docker.io, python3-docker]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: DB init directory
+  ansible.builtin.file:
+    path: /opt/mysql-demo
+    state: directory
+    mode: "0755"
+
+- name: "init.sql - visits table (schema source of truth: app/overlay/init.sql)"
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../app/overlay/init.sql"
+    dest: /opt/mysql-demo/init.sql
+    mode: "0644"
+
+- name: Run MySQL 8.0 (loopback only - DB is not exposed externally)
+  community.docker.docker_container:
+    name: "{{ mysql_container_name }}"
+    image: "{{ mysql_image }}"
+    restart_policy: unless-stopped
+    ports:
+      - "127.0.0.1:{{ mysql_bind_port }}:3306"
+    env:
+      MYSQL_ROOT_PASSWORD: "{{ vault_db_root_password }}"
+      MYSQL_DATABASE: "{{ db_name }}"
+      MYSQL_USER: "{{ db_user }}"
+      MYSQL_PASSWORD: "{{ vault_db_user_password }}"
+    volumes:
+      - "/opt/mysql-demo/init.sql:/docker-entrypoint-initdb.d/init.sql:ro"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+- name: Wait until MySQL is ready
+  ansible.builtin.command:
+    cmd: "docker exec {{ mysql_container_name }} mysqladmin ping -h 127.0.0.1 --silent"
+  register: mysql_ping
+  until: mysql_ping.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false

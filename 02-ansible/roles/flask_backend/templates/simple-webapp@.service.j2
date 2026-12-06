@@ -1,0 +1,15 @@
+[Unit]
+Description=Flask webapp instance %i
+After=network.target
+
+[Service]
+Type=simple
+User={{ webapp_user }}
+WorkingDirectory={{ webapp_install_dir }}
+EnvironmentFile=/etc/simple-webapp/%i.env
+ExecStart={{ webapp_install_dir }}/venv/bin/python app.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

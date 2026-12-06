@@ -1,0 +1,6 @@
+---
+haproxy_balance: "roundrobin"
+haproxy_stats_user: "admin"
+haproxy_domain: ""
+haproxy_cert_path: "/etc/haproxy/certs/site.pem"
+haproxy_email: ""

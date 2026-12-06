@@ -1,0 +1,7 @@
+---
+hardening_sshd_config: "/etc/ssh/sshd_config.d/00-hardening.conf"
+hardening_cloudinit_sshd_config: "/etc/ssh/sshd_config.d/50-cloud-init.conf"
+hardening_allowed_tcp_ports: [22, 80, 443]
+hardening_fail2ban_maxretry: 5
+hardening_fail2ban_findtime: "10m"
+hardening_fail2ban_bantime: "1h"

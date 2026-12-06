@@ -1,0 +1,24 @@
+---
+- name: "Database (demo stand only; production uses managed MySQL from 01-terraform)"
+  hosts: dbservers
+  become: true
+  roles:
+    - db_mysql8
+
+- name: "App servers: Flask application with MySQL connection"
+  hosts: appservers
+  become: true
+  roles:
+    - flask_backend
+
+- name: "Load balancer: HAProxy"
+  hosts: lbs
+  become: true
+  roles:
+    - haproxy
+
+- name: "OS hardening (ufw, sshd, fail2ban) on all VMs"
+  hosts: all
+  become: true
+  roles:
+    - hardening

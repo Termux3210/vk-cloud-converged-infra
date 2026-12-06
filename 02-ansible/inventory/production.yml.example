@@ -1,0 +1,31 @@
+# Шаблон production-inventory.
+# Автогенерация из Terraform outputs: python3 ../scripts/gen_inventory.py
+# Запуск ansible — с машины с доступом в приватную сеть (или через bastion).
+# backend_addr у app-сервера можно переопределить, если бэкенд доступен
+# балансировщику по адресу, отличному от ansible_host (по умолчанию
+# HAProxy использует ansible_host:port из webapp_instances).
+all:
+  children:
+    lbs:
+      hosts:
+        lb-1:
+          ansible_host: LB_PUBLIC_OR_PRIVATE_IP
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/infra-key
+    appservers:
+      vars:
+        db_host: DB_PRIVATE_IP
+      hosts:
+        app-1:
+          ansible_host: APP1_PRIVATE_IP
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/infra-key
+          webapp_instances:
+            - { name: app-1, port: 5000 }
+        app-2:
+          ansible_host: APP2_PRIVATE_IP
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/infra-key
+          webapp_instances:
+            - { name: app-2, port: 5000 }
+    dbservers: {}   # managed MySQL — управляется Terraform, Ansible не требуется

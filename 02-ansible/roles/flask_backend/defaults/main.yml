@@ -1,0 +1,5 @@
+---
+webapp_repo: "https://github.com/mmumshad/simple-webapp-flask.git"
+webapp_install_dir: "/opt/simple-webapp"
+webapp_user: "webapp"
+overlay_src: "{{ playbook_dir }}/../app/overlay"
